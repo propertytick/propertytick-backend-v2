@@ -2,6 +2,7 @@ const Project = require('../models/Project');
 const Property = require('../models/Property');
 const Advertisement = require('../models/Advertisement');
 
+
 exports.getHomeAds = async (req, res) => {
   try {
     const { pincode } = req.query; // User ka pincode (Mobile App se aayega)
@@ -46,6 +47,8 @@ exports.getHomeAds = async (req, res) => {
   }
 };
 
+
+
 exports.createUpcomingProjectAd = async (req, res) => {
   try {
     const { projectId, pincodes, location } = req.body;
@@ -56,19 +59,19 @@ exports.createUpcomingProjectAd = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Project not found' });
     }
 
-    
+  
     const ad = await Advertisement.create({
       adType: 'upcoming_project',
       colonizer: req.user._id, 
       project: projectId,      
-      location: location,      
-      pinCodes: pincodes,      
+      location: location,    
+      pinCodes: pincodes,     
       image: project.photos?.[0] || '', 
       status: 'pending',       
-      isActive: false,        
+      isActive: false,       
     });
 
-    
+ 
     res.status(200).json({ success: true, data: ad });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
