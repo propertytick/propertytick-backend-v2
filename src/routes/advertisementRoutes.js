@@ -8,7 +8,8 @@ const upload = require('../middlewares/upload');
 const cloudinary = require('cloudinary').v2;
 const Colonizer = require('../models/Colonizer'); 
 
-const { getHomeAds, createUpcomingProjectAd } = require('../controllers/advertisementController');
+
+const { getHomeAds, createUpcomingProjectAd, markProjectAsPending } = require('../controllers/advertisementController');
 
 
 router.post('/submit', upload.single('image'), async (req, res) => {
@@ -77,16 +78,7 @@ router.post('/submit', upload.single('image'), async (req, res) => {
   }
 });
 
-router.get('/my-ads', protect, async (req, res) => {
-  try {
-    const ads = await Advertisement.find({ colonizer: req.user._id })
-      .populate('project', 'title location photos priceRange')
-      .sort({ createdAt: -1 });
-    res.json({ success: true, data: ads });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
+router.post('/mark-pending', protect, markProjectAsPending);
 
 router.get('/my-ads', protect, async (req, res) => {
   try {
@@ -98,6 +90,7 @@ router.get('/my-ads', protect, async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 });
+
 
 
 router.get('/my', protect, async (req, res) => {

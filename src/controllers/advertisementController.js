@@ -47,6 +47,40 @@ exports.getHomeAds = async (req, res) => {
   }
 };
 
+exports.markProjectAsPending = async (req, res) => {
+  try {
+    const { projectId } = req.body;
+
+    
+    const project = await Project.findByIdAndUpdate(
+      projectId,
+      { status: 'pending' }, 
+      { new: true }
+    );
+
+    if (!project) {
+      return res.status(404).json({ success: false, message: 'Project not found' });
+    }
+
+   
+    const ad = await Advertisement.create({
+      adType: 'upcoming_project',
+      colonizer: req.user._id, 
+      project: projectId,      
+      location: project.location || {}, 
+      pinCodes: project.pincodes || [], 
+      image: project.photos?.[0] || '',
+      status: 'pending',       
+      isActive: false,
+    });
+
+    res.status(200).json({ success: true, data: ad });
+  } catch (err) {
+    console.error("Mark Pending Error:", err); 
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 
 
 exports.createUpcomingProjectAd = async (req, res) => {
