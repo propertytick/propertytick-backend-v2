@@ -137,6 +137,13 @@ router.post('/superviser/send-kyc-link/:id', audit('admin_send_kyc_link', 'Super
 
 
 
+
+router.get('/advertisements', protect, adminOnly, async (req, res) => {
+  const ads = await Advertisement.find().populate('project colonizer').sort({ createdAt: -1 });
+  res.json({ success: true, data: ads });
+});
+
+
 // Admin: Ad publish karna (rate + dates)
 router.patch('/advertisements/:id/publish', protect, adminOnly, async (req, res) => {
 	const { ratePerDay, startDate, endDate, discountPercent } = req.body;
