@@ -546,6 +546,27 @@ const deleteSuperviser = async (req, res, next) => {
   }
 };
 
+const Advertisement = require('../models/Advertisement'); // 👈 Top par import karein
+
+/**
+ * GET /api/v1/admin/advertisements
+ * List all advertisements (with populated project/property)
+ */
+const getAllAdvertisements = async (req, res, next) => {
+  try {
+    const ads = await Advertisement.find()
+      .populate('project', 'title location photos priceRange')
+      .populate('property', 'title location photos price')
+      .sort({ createdAt: -1 });
+
+    return ApiResponse.success(res, ads, 'Advertisements fetched');
+  } catch (err) {
+    next(err);
+  }
+};
+
+
+
 module.exports = {
   getDashboard,
   listUsers,
@@ -563,4 +584,6 @@ module.exports = {
   listSupervisers,
   updateSuperviserStatus,
   deleteSuperviser,
+  getAllAdvertisements, 
+  
 };

@@ -42,6 +42,8 @@ router.get('/colonizers/search', async (req, res) => {
   }
 });
 
+
+
 // 2. Kisi Colonizer ke saare Projects (Search ke saath)
 router.get('/colonizers/:userId/projects', async (req, res) => {
   try {
@@ -88,6 +90,7 @@ const {
   listSupervisers,
   updateSuperviserStatus,
   deleteSuperviser,
+  getAllAdvertisements,
 } = require('../controllers/adminController');
 
 const {
@@ -134,22 +137,18 @@ router.post('/superviser/send-kyc-link/:id', audit('admin_send_kyc_link', 'Super
 
 
 
-
-router.get('/advertisements', protect, adminOnly, async (req, res) => {
-  const ads = await Advertisement.find().populate('project colonizer').sort({ createdAt: -1 });
-  res.json({ success: true, data: ads });
-});
-
-
 // Admin: Ad publish karna (rate + dates)
 router.patch('/advertisements/:id/publish', protect, adminOnly, async (req, res) => {
-  const { ratePerDay, startDate, endDate } = req.body;
+	const { ratePerDay, startDate, endDate, discountPercent } = req.body;
+  
   const days = Math.ceil((new Date(endDate) - new Date(startDate)) / (1000 * 60 * 60 * 24));
   const totalAmount = days * ratePerDay;
 
   const ad = await Advertisement.findByIdAndUpdate(
     req.params.id,
-    { ratePerDay, startDate, endDate, totalAmount, status: 'active', isActive: true },
+    { ratePerDay, startDate, endDate, totalAmount, 
+	discountText: discountPercent ? `${discountPercent}% OFF` : '0%',
+	status: 'active', isActive: true },
     { new: true }
   );
   res.json({ success: true, data: ad });

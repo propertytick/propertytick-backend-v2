@@ -5,41 +5,42 @@ const Advertisement = require('../models/Advertisement');
 
 exports.getHomeAds = async (req, res) => {
   try {
-    const { pincode } = req.query; // User ka pincode (Mobile App se aayega)
-    const currentDate = new Date();
+    const { pincode } = req.query;
+    const now = new Date();
 
-    // Filter: Sirf active ads, jinka trial khatam nahi hua, aur pincode match kare
-    const filter = {
+  
+    const baseFilter = {
       status: 'active',
-      $or: [
-        { adType: 'upcoming_project', trialEndDate: { $gt: currentDate } }, // Trial active
-        { adType: { $in: ['premium_banner', 'paid_project'] }, isPaymentDone: true } // Paid
-      ]
+      isActive: true,
+      startDate: { $lte: now },
+      endDate: { $gte: now }
     };
 
     if (pincode) {
-      filter.pincodes = pincode; // Pincode match
+      baseFilter.pinCodes = { $in: [pincode] };
     }
 
-    const premiumAdsRaw = await Project.find({ ...filter, adType: 'premium_banner' }).limit(3);
-    const paidProjectsRaw = await Project.find({ ...filter, adType: 'paid_project' }).limit(10);
-    const upcomingProjectsRaw = await Project.find({ ...filter, adType: 'upcoming_project' }).limit(10);
+   
+    const upcomingProjects = await Advertisement.find({ 
+      ...baseFilter, 
+      adType: 'upcoming_project' 
+    }).populate('project', 'title location.city location.landmark photos');
 
-    // Format data for frontend
-    const formatData = (arr) => arr.map(item => ({
-      _id: item._id,
-      image: item.photos?.[0] || 'https://via.placeholder.com/400',
-      title: item.title,
-      project: item, 
+    
+    const formatData = (arr) => arr.map(ad => ({
+      _id: ad._id,
+      image: ad.image || ad.project?.photos?.[0] || 'https://via.placeholder.com/400',
+      title: ad.project?.title || 'Upcoming Project',
+      project: ad.project, 
     }));
 
     res.status(200).json({
       success: true,
       data: {
-        premiumAds: formatData(premiumAdsRaw),
-        paidProjects: formatData(paidProjectsRaw),
-        upcomingProjects: formatData(upcomingProjectsRaw),
-        }
+        upcomingProjects: formatData(upcomingProjects.filter(ad => ad.project !== null)),
+        sellAds: [],
+        rentAds: [],
+      }
     });
 
   } catch (error) {
