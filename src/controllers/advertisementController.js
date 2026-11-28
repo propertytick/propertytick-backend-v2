@@ -66,15 +66,12 @@ exports.createUpcomingProjectAd = async (req, res) => {
       location: location,
       pinCodes: pincodes,
       image: project.photos?.[0] || '',
-      status: 'pending',
+      status: 'pending', 
       isActive: false,
     });
 
-    
+   
     await Project.findByIdAndUpdate(projectId, {
-      adType: 'upcoming_project',
-      pincodes: pincodes,
-      location: location,
       status: 'pending', 
     });
 
