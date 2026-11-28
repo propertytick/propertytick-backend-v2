@@ -63,16 +63,17 @@ exports.markProjectAsPending = async (req, res) => {
     }
 
    
-    const ad = await Advertisement.create({
-      adType: 'upcoming_project',
-      colonizer: req.user._id, 
-      project: projectId,      
-      location: project.location || {}, 
-      pinCodes: project.pincodes || [], 
-      image: project.photos?.[0] || '',
-      status: 'pending',       
-      isActive: false,
-    });
+   const ad = await Advertisement.create({
+  adType: 'upcoming_project',
+  colonizer: req.user._id, 
+  project: projectId,      
+  location: project.location || {}, 
+  pinCodes: project.pincodes || [], 
+  image: project.photos?.[0] || 'https://via.placeholder.com/400', 
+  link: `/project/${projectId}`, 
+  status: 'pending',       
+  isActive: false,
+});
 
     res.status(200).json({ success: true, data: ad });
   } catch (err) {
