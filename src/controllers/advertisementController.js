@@ -53,25 +53,31 @@ exports.createUpcomingProjectAd = async (req, res) => {
   try {
     const { projectId, pincodes, location } = req.body;
 
-    
     const project = await Project.findById(projectId);
     if (!project) {
       return res.status(404).json({ success: false, message: 'Project not found' });
     }
 
-  
+    
     const ad = await Advertisement.create({
       adType: 'upcoming_project',
-      colonizer: req.user._id, 
-      project: projectId,      
-      location: location,    
-      pinCodes: pincodes,     
-      image: project.photos?.[0] || '', 
-      status: 'pending',       
-      isActive: false,       
+      colonizer: req.user._id,
+      project: projectId,
+      location: location,
+      pinCodes: pincodes,
+      image: project.photos?.[0] || '',
+      status: 'pending',
+      isActive: false,
     });
 
- 
+    
+    await Project.findByIdAndUpdate(projectId, {
+      adType: 'upcoming_project',
+      pincodes: pincodes,
+      location: location,
+      status: 'pending', 
+    });
+
     res.status(200).json({ success: true, data: ad });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
