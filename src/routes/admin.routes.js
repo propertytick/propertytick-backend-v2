@@ -144,22 +144,27 @@ router.get('/advertisements', protect, adminOnly, async (req, res) => {
 });
 
 
-// Admin: Ad publish karna (rate + dates)
+
 router.patch('/advertisements/:id/publish', protect, adminOnly, async (req, res) => {
-	const { ratePerDay, startDate, endDate, discountPercent } = req.body;
-  
+  const { ratePerDay, startDate, endDate, discountPercent } = req.body;
   const days = Math.ceil((new Date(endDate) - new Date(startDate)) / (1000 * 60 * 60 * 24));
   const totalAmount = days * ratePerDay;
 
   const ad = await Advertisement.findByIdAndUpdate(
     req.params.id,
-    { ratePerDay, startDate, endDate, totalAmount, 
-	discountText: discountPercent ? `${discountPercent}% OFF` : '0%',
-	status: 'active', isActive: true },
+    { 
+      ratePerDay, 
+      startDate, 
+      endDate, 
+      totalAmount, 
+      discountText: discountPercent ? `${discountPercent}% OFF` : '0%', // 👈 YEH SAHI HAI
+      status: 'active', 
+      isActive: true 
+    },
     { new: true }
   );
   res.json({ success: true, data: ad });
-}); // 👈 YEH CLOSING BRACKET ADD KAREIN
+});
 
 // Admin: Ad delete karna
 router.delete('/advertisements/:id', protect, adminOnly, async (req, res) => {
