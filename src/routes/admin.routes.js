@@ -146,25 +146,37 @@ router.get('/advertisements', protect, adminOnly, async (req, res) => {
 
 
 router.patch('/advertisements/:id/publish', protect, adminOnly, async (req, res) => {
-  const { ratePerDay, startDate, endDate, discountPercent } = req.body;
-  const days = Math.ceil((new Date(endDate) - new Date(startDate)) / (1000 * 60 * 60 * 24));
-  const totalAmount = days * ratePerDay;
+  try {
+    const { ratePerDay, startDate, endDate, discountPercent } = req.body;
+    
+    const discount = Number(discountPercent) || 0;
+    const days = Math.ceil((new Date(endDate) - new Date(startDate)) / (1000 * 60 * 60 * 24)) || 1;
+    
+    const discountAmountPerDay = (ratePerDay * discount) / 100;
+    const finalRatePerDay = ratePerDay - discountAmountPerDay;
+    const totalAmount = finalRatePerDay * days;
 
-  const ad = await Advertisement.findByIdAndUpdate(
-    req.params.id,
-    { 
-      ratePerDay, 
-      startDate, 
-      endDate, 
-      totalAmount, 
-      discountText: discountPercent ? `${discountPercent}% OFF` : '0%', // 👈 YEH SAHI HAI
-      status: 'active', 
-      isActive: true 
-    },
-    { new: true }
-  );
-  res.json({ success: true, data: ad });
+    const ad = await Advertisement.findByIdAndUpdate(
+      req.params.id,
+      { 
+        ratePerDay, 
+        startDate, 
+        endDate, 
+        totalAmount, 
+        totalDays: days,
+        discountText: discount > 0 ? `${discount}% OFF` : '',
+        status: 'active', 
+        isActive: true 
+      },
+      { new: true }
+    );
+    res.json({ success: true, data: ad });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
 });
+
+// ... (baaki code same rahega)
 
 // Admin: Ad delete karna
 router.delete('/advertisements/:id', protect, adminOnly, async (req, res) => {
@@ -217,7 +229,7 @@ router.put('/advertisements/:id', protect, adminOnly, upload.single('image'), as
     ad.ratePerDay = rate;
     ad.startDate = start;
     ad.endDate = end;
-    ad.discountText = discount > 0 ? `${discount}% OFF` : '0%';
+    ad.discountText = discount > 0 ? `${discount}% OFF` : '';
     ad.totalDays = totalDays;
     ad.totalAmount = totalAmount;
 
