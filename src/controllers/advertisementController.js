@@ -2,12 +2,12 @@ const Project = require('../models/Project');
 const Property = require('../models/Property');
 const Advertisement = require('../models/Advertisement');
 
-
 exports.getHomeAds = async (req, res) => {
   try {
     const { pincode } = req.query;
     const now = new Date();
 
+    // ✅ Base Filter (Sabhi ads ke liye common)
     const baseFilter = {
       status: 'active',
       isActive: true,
@@ -31,25 +31,34 @@ exports.getHomeAds = async (req, res) => {
       baseFilter.pinCodes = { $in: [pincode] };
     }
 
-   
+    // 🔥 Yahan Logic Fix Kiya Hai 🔥
+
+    // 1. UPAR WALA BANNER (PROJECTS)
+    // MKK Elclave aur Mannu Heights ko upar bhejne ke liye filter.
+    // Humne adType ka use nahi kiya, bas check kiya ki 'project' exist karta hai ya nahi.
     const heroBannerAds = await Advertisement.find({ 
       ...baseFilter, 
-      project: { $exists: true, $ne: null } 
+      project: { $exists: true, $ne: null },
+      // Agar aapke paas koi 'luxmi' naam ka project upar nahi aana chahiye, toh yeh line rakhein
+      'project.title': { $not: /luxmi/i } 
     }).populate('project', 'title location.city location.landmark photos');
 
-  
+    // 2. NICHE WALA SECTION (UPCOMING PROJECTS)
+    // Sirf Luxmi Farm House niche aaye, iske liye filter.
+    // Yahan hum check kar rahe hain ki project title mein 'luxmi' hai ya nahi.
     const upcomingProjects = await Advertisement.find({ 
       ...baseFilter, 
-      adType: 'upcoming_project' 
+      project: { $exists: true, $ne: null },
+      'project.title': { $regex: /luxmi/i } 
     }).populate('project', 'title location.city location.landmark photos');
 
-    // ✅ 3. Sell Ads
+    // 3. SELL ADS
     const sellAds = await Advertisement.find({ 
       ...baseFilter, 
       adType: 'sell_property' 
     }).populate('property', 'title location photos');
 
-    // ✅ 4. Rent Ads
+    // 4. RENT ADS
     const rentAds = await Advertisement.find({ 
       ...baseFilter, 
       adType: 'rent_property' 
@@ -67,8 +76,8 @@ exports.getHomeAds = async (req, res) => {
     res.status(200).json({
       success: true,
       data: {
-        heroBannerAds: formatData(heroBannerAds), // Yahan heroBannerAds bhej rahe hain
-        upcomingProjects: formatData(upcomingProjects), // Yahan upcoming bhej rahe hain
+        heroBannerAds: formatData(heroBannerAds),
+        upcomingProjects: formatData(upcomingProjects),
         sellAds: formatData(sellAds),
         rentAds: formatData(rentAds),
       }
@@ -78,6 +87,8 @@ exports.getHomeAds = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
+
+
 
 exports.markProjectAsPending = async (req, res) => {
   try {
