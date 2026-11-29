@@ -30,11 +30,11 @@ exports.getHomeAds = async (req, res) => {
       baseFilter.pinCodes = { $in: [pincode] };
     }
 
-    
+   
     const heroBannerAds = await Advertisement.find({ 
       ...baseFilter, 
       project: { $exists: true, $ne: null },
-      'project.title': { $regex: /(mannu|mkk)/i } // Sirf in dono ko bhejo
+      'project.title': { $not: /luxmi/i } 
     }).populate('project', 'title location.city location.landmark photos');
 
     
@@ -44,13 +44,14 @@ exports.getHomeAds = async (req, res) => {
       'project.title': { $regex: /luxmi/i } 
     }).populate('project', 'title location.city location.landmark photos');
 
-    // Sell Ads
+    // 3. SELL ADS 
     const sellAds = await Advertisement.find({ 
       ...baseFilter, 
-      adType: 'sell_property' 
+      adType: 'sell_property',
+      property: { $exists: true, $ne: null } 
     }).populate('property', 'title location photos');
 
-    // Rent Ads
+    // 4. RENT ADS 
     const rentAds = await Advertisement.find({ 
       ...baseFilter, 
       adType: 'rent_property' 
