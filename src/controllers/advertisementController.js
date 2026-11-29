@@ -31,31 +31,29 @@ exports.getHomeAds = async (req, res) => {
       baseFilter.pinCodes = { $in: [pincode] };
     }
 
-    // ✅ 1. Upcoming Projects 
+   
+    const heroBannerAds = await Advertisement.find({ 
+      ...baseFilter, 
+      project: { $exists: true, $ne: null } 
+    }).populate('project', 'title location.city location.landmark photos');
+
+  
     const upcomingProjects = await Advertisement.find({ 
       ...baseFilter, 
       adType: 'upcoming_project' 
     }).populate('project', 'title location.city location.landmark photos');
 
-    // ✅ 2. Sell Ads
+    // ✅ 3. Sell Ads
     const sellAds = await Advertisement.find({ 
       ...baseFilter, 
       adType: 'sell_property' 
     }).populate('property', 'title location photos');
 
-    // ✅ 3. Rent Ads
+    // ✅ 4. Rent Ads
     const rentAds = await Advertisement.find({ 
       ...baseFilter, 
       adType: 'rent_property' 
     }).populate('property', 'title location photos');
-
-    
-    const heroBannerAds = await Advertisement.find({ 
-      ...baseFilter, 
-      adType: 'sell_property', 
-      property: { $exists: false }, 
-      project: { $exists: true }
-    }).populate('project', 'title location.city location.landmark photos');
 
     const formatData = (arr) => arr.map(ad => ({
       _id: ad._id,
@@ -69,10 +67,10 @@ exports.getHomeAds = async (req, res) => {
     res.status(200).json({
       success: true,
       data: {
-        heroBannerAds: formatData(heroBannerAds.filter(ad => ad.project !== null)),
-        upcomingProjects: formatData(upcomingProjects.filter(ad => ad.project !== null)),
-        sellAds: formatData(sellAds.filter(ad => ad.property !== null)),
-        rentAds: formatData(rentAds.filter(ad => ad.property !== null)),
+        heroBannerAds: formatData(heroBannerAds), // Yahan heroBannerAds bhej rahe hain
+        upcomingProjects: formatData(upcomingProjects), // Yahan upcoming bhej rahe hain
+        sellAds: formatData(sellAds),
+        rentAds: formatData(rentAds),
       }
     });
 
