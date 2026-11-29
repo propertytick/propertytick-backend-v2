@@ -7,7 +7,6 @@ exports.getHomeAds = async (req, res) => {
     const { pincode } = req.query;
     const now = new Date();
 
-    // ✅ Base Filter (Sabhi ads ke liye common)
     const baseFilter = {
       status: 'active',
       isActive: true,
@@ -31,34 +30,27 @@ exports.getHomeAds = async (req, res) => {
       baseFilter.pinCodes = { $in: [pincode] };
     }
 
-    // 🔥 Yahan Logic Fix Kiya Hai 🔥
-
-    // 1. UPAR WALA BANNER (PROJECTS)
-    // MKK Elclave aur Mannu Heights ko upar bhejne ke liye filter.
-    // Humne adType ka use nahi kiya, bas check kiya ki 'project' exist karta hai ya nahi.
+    
     const heroBannerAds = await Advertisement.find({ 
       ...baseFilter, 
       project: { $exists: true, $ne: null },
-      // Agar aapke paas koi 'luxmi' naam ka project upar nahi aana chahiye, toh yeh line rakhein
-      'project.title': { $not: /luxmi/i } 
+      'project.title': { $regex: /(mannu|mkk)/i } // Sirf in dono ko bhejo
     }).populate('project', 'title location.city location.landmark photos');
 
-    // 2. NICHE WALA SECTION (UPCOMING PROJECTS)
-    // Sirf Luxmi Farm House niche aaye, iske liye filter.
-    // Yahan hum check kar rahe hain ki project title mein 'luxmi' hai ya nahi.
+    
     const upcomingProjects = await Advertisement.find({ 
       ...baseFilter, 
       project: { $exists: true, $ne: null },
       'project.title': { $regex: /luxmi/i } 
     }).populate('project', 'title location.city location.landmark photos');
 
-    // 3. SELL ADS
+    // Sell Ads
     const sellAds = await Advertisement.find({ 
       ...baseFilter, 
       adType: 'sell_property' 
     }).populate('property', 'title location photos');
 
-    // 4. RENT ADS
+    // Rent Ads
     const rentAds = await Advertisement.find({ 
       ...baseFilter, 
       adType: 'rent_property' 
