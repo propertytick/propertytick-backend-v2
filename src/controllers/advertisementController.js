@@ -34,7 +34,7 @@ exports.getHomeAds = async (req, res) => {
     const allProjectAds = await Advertisement.find({
       ...baseFilter,
       project: { $exists: true, $ne: null }
-    }).populate('project', 'title location.city location.landmark photos');
+    }).populate('project', 'title location photos');
 
     
     const upcomingProjects = allProjectAds.filter(ad => 
