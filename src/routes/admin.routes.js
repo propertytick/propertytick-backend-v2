@@ -139,7 +139,9 @@ router.post('/superviser/send-kyc-link/:id', audit('admin_send_kyc_link', 'Super
 
 
 router.get('/advertisements', protect, adminOnly, async (req, res) => {
-  const ads = await Advertisement.find().populate('project colonizer').sort({ createdAt: -1 });
+  const ads = await Advertisement.find()
+    .populate('project colonizer property')
+    .sort({ createdAt: -1 });
   res.json({ success: true, data: ads });
 });
 
@@ -195,7 +197,7 @@ router.delete('/advertisements/:id', protect, adminOnly, async (req, res) => {
 // Admin: Ad edit karna (photo, dates, rate, discount)
 router.put('/advertisements/:id', protect, adminOnly, upload.single('image'), async (req, res) => {
   try {
-    const { ratePerDay, startDate, endDate, discountPercent } = req.body;
+    const { ratePerDay, startDate, endDate, discountPercent, adType } = req.body;
     
     const ad = await Advertisement.findById(req.params.id);
     if (!ad) return res.status(404).json({ success: false, message: 'Ad not found' });
@@ -226,9 +228,11 @@ router.put('/advertisements/:id', protect, adminOnly, upload.single('image'), as
     const totalAmount = finalRatePerDay * totalDays;
 
     // Update karo
+    if (adType) ad.adType = adType;
     ad.ratePerDay = rate;
     ad.startDate = start;
     ad.endDate = end;
+    ad.discountPercent = discount;
     ad.discountText = discount > 0 ? `${discount}% OFF` : '';
     ad.totalDays = totalDays;
     ad.totalAmount = totalAmount;

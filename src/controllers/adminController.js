@@ -546,7 +546,7 @@ const deleteSuperviser = async (req, res, next) => {
   }
 };
 
-const Advertisement = require('../models/Advertisement'); // 👈 Top par import karein
+const Advertisement = require('../models/Advertisement'); 
 
 /**
  * GET /api/v1/admin/advertisements

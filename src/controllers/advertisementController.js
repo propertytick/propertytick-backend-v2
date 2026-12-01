@@ -30,36 +30,42 @@ exports.getHomeAds = async (req, res) => {
       baseFilter.pinCodes = { $in: [pincode] };
     }
 
-   
-    const heroBannerAds = await Advertisement.find({ 
-      ...baseFilter, 
-      project: { $exists: true, $ne: null },
-      'project.title': { $not: /luxmi/i } 
+    
+    const allProjectAds = await Advertisement.find({
+      ...baseFilter,
+      project: { $exists: true, $ne: null }
     }).populate('project', 'title location.city location.landmark photos');
 
     
-    const upcomingProjects = await Advertisement.find({ 
-      ...baseFilter, 
-      project: { $exists: true, $ne: null },
-      'project.title': { $regex: /luxmi/i } 
-    }).populate('project', 'title location.city location.landmark photos');
+    const upcomingProjects = allProjectAds.filter(ad => 
+      ad.adType === 'upcoming_project' || 
+      ad.project?.title?.toLowerCase().includes('luxmi')
+    );
 
-    // 3. SELL ADS 
-    const sellAds = await Advertisement.find({ 
-      ...baseFilter, 
-      adType: 'sell_property',
-      property: { $exists: true, $ne: null } 
-    }).populate('property', 'title location photos');
+   
+    const heroBannerAds = allProjectAds.filter(ad => 
+      ad.adType !== 'upcoming_project' && 
+      !ad.project?.title?.toLowerCase().includes('luxmi')
+    );
 
-    // 4. RENT ADS 
-    const rentAds = await Advertisement.find({ 
-      ...baseFilter, 
-      adType: 'rent_property' 
-    }).populate('property', 'title location photos');
+    // 3 & 4. PROPERTY ADS (SELL & RENT)
+    const allPropertyAds = await Advertisement.find({
+      ...baseFilter,
+      adType: { $in: ['sell_property', 'rent_property'] },
+      property: { $exists: true, $ne: null }
+    }).populate('property', 'title location photos listingPurpose');
+
+    const sellAds = allPropertyAds.filter(
+      ad => ad.adType === 'sell_property' && ad.property?.listingPurpose !== 'rent'
+    );
+
+    const rentAds = allPropertyAds.filter(
+      ad => ad.adType === 'rent_property' || ad.property?.listingPurpose === 'rent'
+    );
 
     const formatData = (arr) => arr.map(ad => ({
       _id: ad._id,
-      image: ad.image || ad.project?.photos?.[0] || 'https://via.placeholder.com/400',
+      image: ad.image || ad.project?.photos?.[0] || ad.property?.photos?.[0] || 'https://via.placeholder.com/400',
       title: ad.project?.title || ad.property?.title || 'Advertisement',
       project: ad.project,
       property: ad.property,
