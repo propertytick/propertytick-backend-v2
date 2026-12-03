@@ -79,12 +79,15 @@ router.delete('/:id', protect, async (req, res) => {
     if (!project) {
       return res.status(404).json({ success: false, message: 'Project not found' });
     }
-    
-    // Optional: Check karo ki project usi user ka hai
-    if (project.colonizer.toString() !== req.user._id.toString()) {
+
+    const colonizerDoc = await Colonizer.findOne({ user: req.user._id });
+    const isOwnerByUser = project.colonizer?.toString() === req.user._id.toString();
+    const isOwnerByColonizer = colonizerDoc && project.colonizer?.toString() === colonizerDoc._id.toString();
+
+    if (!isOwnerByUser && !isOwnerByColonizer && req.user.role !== 'admin') {
       return res.status(403).json({ success: false, message: 'Not authorized' });
     }
-    
+
     await Project.findByIdAndDelete(req.params.id);
     res.json({ success: true, message: 'Project deleted successfully' });
   } catch (err) {
