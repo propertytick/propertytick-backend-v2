@@ -89,6 +89,8 @@ router.delete('/:id', protect, async (req, res) => {
     }
 
     await Project.findByIdAndDelete(req.params.id);
+	const Advertisement = require('../models/Advertisement');
+await Advertisement.deleteMany({ project: req.params.id });
     res.json({ success: true, message: 'Project deleted successfully' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

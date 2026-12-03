@@ -268,6 +268,9 @@ const deleteProperty = async (req, res, next) => {
     property.deletedAt = new Date();
     property.isActive = false;
     await property.save();
+	
+	const Advertisement = require('../models/Advertisement');
+await Advertisement.deleteMany({ property: property._id });
 
     return ApiResponse.success(res, null, 'Property deleted');
   } catch (err) {

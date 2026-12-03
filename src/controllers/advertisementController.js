@@ -31,29 +31,35 @@ exports.getHomeAds = async (req, res) => {
     }
 
     
-    const allProjectAds = await Advertisement.find({
+    const rawProjectAds = await Advertisement.find({
       ...baseFilter,
       project: { $exists: true, $ne: null }
     }).populate('project', 'title location photos');
 
     
+    const allProjectAds = rawProjectAds.filter(ad => ad.project !== null);
+
     const upcomingProjects = allProjectAds.filter(ad => 
       ad.adType === 'upcoming_project' || 
       ad.project?.title?.toLowerCase().includes('luxmi')
     );
 
-   
     const heroBannerAds = allProjectAds.filter(ad => 
       ad.adType !== 'upcoming_project' && 
       !ad.project?.title?.toLowerCase().includes('luxmi')
     );
 
     // 3 & 4. PROPERTY ADS (SELL & RENT)
-    const allPropertyAds = await Advertisement.find({
+    const rawPropertyAds = await Advertisement.find({
       ...baseFilter,
       adType: { $in: ['sell_property', 'rent_property'] },
       property: { $exists: true, $ne: null }
-    }).populate('property', 'title location photos listingPurpose');
+    }).populate('property', 'title location photos listingPurpose deletedAt isActive');
+
+    
+    const allPropertyAds = rawPropertyAds.filter(
+      ad => ad.property !== null && !ad.property.deletedAt && ad.property.isActive !== false
+    );
 
     const sellAds = allPropertyAds.filter(
       ad => ad.adType === 'sell_property' && ad.property?.listingPurpose !== 'rent'
