@@ -1,170 +1,373 @@
 const puppeteer = require('puppeteer-core');
 const chromium = require('@sparticuz/chromium');
-const fs = require('fs');
-const path = require('path');
+const cloudinary = require('cloudinary').v2;
 const logger = require('../utils/logger');
 
-// ✅ Helper functions SABSE UPAR
 const capitalize = (str) => {
   if (!str) return '';
   return str.charAt(0).toUpperCase() + str.slice(1);
 };
 
-const formatPrice = (amount) => {
-  if (!amount) return '₹0';
-  if (amount >= 10000000) return `₹${(amount / 10000000).toFixed(2)} Cr`;
-  if (amount >= 100000) return `₹${(amount / 100000).toFixed(2)} L`;
-  if (amount >= 1000) return `₹${(amount / 1000).toFixed(0)}K`;
-  return `₹${amount}`;
+const formatPrice = (amount, purpose) => {
+  if (!amount) return 'Price on Request';
+  let formatted = '';
+  if (amount >= 10000000) formatted = `₹${(amount / 10000000).toFixed(2)} Cr`;
+  else if (amount >= 100000) formatted = `₹${(amount / 100000).toFixed(2)} Lakh`;
+  else if (amount >= 1000) formatted = `₹${Number(amount).toLocaleString('en-IN')}`;
+  else formatted = `₹${amount}`;
+  return purpose === 'rent' ? `${formatted} / month` : formatted;
 };
 
-// ✅ Random Background Colors
-const GRADIENTS = [
-  'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-  'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
-  'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
-  'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
-  'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
-  'linear-gradient(135deg, #30cfd0 0%, #330867 100%)',
-  'linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)',
-  'linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)',
-  'linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)',
-  'linear-gradient(135deg, #ff6e7f 0%, #bfe9ff 100%)',
-  'linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%)',
-  'linear-gradient(135deg, #f5af19 0%, #f12711 100%)',
-  'linear-gradient(135deg, #11998e 0%, #38ef7d 100%)',
-  'linear-gradient(135deg, #0ba360 0%, #3cba92 100%)',
-  'linear-gradient(135deg, #00c6fb 0%, #005bea 100%)',
-  'linear-gradient(135deg, #f83600 0%, #f9d423 100%)',
-  'linear-gradient(135deg, #b721ff 0%, #21d4fd 100%)',
-  'linear-gradient(135deg, #6a11cb 0%, #2575fc 100%)',
-  'linear-gradient(135deg, #ff0844 0%, #ffb199 100%)',
-  'linear-gradient(135deg, #4776E6 0%, #8E54E9 100%)',
-  'linear-gradient(135deg, #00d2ff 0%, #3a7bd5 100%)',
-  'linear-gradient(135deg, #f953c6 0%, #b91d73 100%)',
-  'linear-gradient(135deg, #834d9b 0%, #d04ed6 100%)',
-  'linear-gradient(135deg, #1f4037 0%, #99f2c8 100%)',
-  'linear-gradient(135deg, #ee0979 0%, #ff6a00 100%)',
-  'linear-gradient(135deg, #fc466b 0%, #3f5efb 100%)',
-  'linear-gradient(135deg, #fc00ff 0%, #00dbde 100%)',
-  'linear-gradient(135deg, #ed4264 0%, #ffedbc 100%)',
-  'linear-gradient(135deg, #654ea3 0%, #eaafc8 100%)',
-  'linear-gradient(135deg, #c471f5 0%, #fa71cd 100%)'
-];
+const getRoleLabel = (role) => {
+  const map = {
+    broker: 'Property Dealer',
+    colonizer: 'Real Estate Developer',
+    builder: 'Real Estate Builder',
+    owner: 'Property Owner',
+    user: 'Property Owner',
+    admin: 'Verified Partner',
+  };
+  return map[role] || 'Property Advisor';
+};
 
-// ✅ HTML Builder Function
-const buildPropertyCardHtml = (property, owner, referralCode) => {
-  const randomGradient = GRADIENTS[Math.floor(Math.random() * GRADIENTS.length)];
-  const mainPhoto = property.photos?.[0] || 'https://via.placeholder.com/800x400?text=No+Image';
-  const otherPhotos = property.photos?.slice(1, 10) || [];
-  
-  const addressQuery = encodeURIComponent(
-    `${property.location?.landmark || ''} ${property.location?.city || ''} ${property.location?.state || ''}`
-  );
-  const mapsLink = `https://www.google.com/maps/search/?api=1&query=${addressQuery}`;
+// ✅ 420+ Unique Rich Gradients Generator (Har property ke liye alag rang)
+const generate420Gradients = () => {
+  const list = [];
+  for (let hue = 0; hue < 360; hue += 3) {
+    // 120 Deep Jewel Tones
+    list.push(`linear-gradient(135deg, hsl(${hue}, 78%, 28%) 0%, hsl(${(hue + 35) % 360}, 82%, 18%) 100%)`);
+    // 120 Vibrant Royal Tones
+    list.push(`linear-gradient(135deg, hsl(${hue}, 85%, 42%) 0%, hsl(${(hue + 45) % 360}, 80%, 26%) 100%)`);
+    // 120 Warm/Cool Contrast Tones
+    list.push(`linear-gradient(145deg, hsl(${hue}, 75%, 34%) 0%, hsl(${(hue + 60) % 360}, 85%, 22%) 100%)`);
+  }
+  // +60 Signature Luxury Gradients = 420 Total Gradients
+  const luxury = [
+    'linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%)',
+    'linear-gradient(135deg, #065f46 0%, #022c22 100%)',
+    'linear-gradient(135deg, #7c2d12 0%, #431407 100%)',
+    'linear-gradient(135deg, #581c87 0%, #2e1065 100%)',
+    'linear-gradient(135deg, #9f1239 0%, #4c0519 100%)',
+    'linear-gradient(135deg, #115e59 0%, #042f2e 100%)',
+  ];
+  for (let i = 0; i < 10; i++) list.push(...luxury);
+  return list;
+};
+
+const GRADIENTS_420 = generate420Gradients();
+
+const buildPropertyCardHtml = (property, dealer) => {
+  // Property ID + random mix se 420+ colors mein se unique color pick karein
+  const idNum = parseInt(String(property._id).slice(-6), 16) || 0;
+  const randomOffset = Math.floor(Math.random() * 50);
+  const bgGradient = GRADIENTS_420[(idNum + randomOffset) % GRADIENTS_420.length];
+
+  const mainPhoto = property.photos?.[0] || 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=1000&q=80';
+  const purposeLabel = property.listingPurpose === 'rent' ? 'FOR RENT' : property.listingPurpose === 'lease' ? 'FOR LEASE' : 'FOR SALE';
+  const roleLabel = getRoleLabel(dealer?.role || property.listedByRole);
+  const cityText = [property.location?.city, property.location?.state].filter(Boolean).join(', ') || 'India';
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Property Card</title>
 <style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background: ${randomGradient};
-    margin: 0;
-    padding: 40px;
+    width: 1080px;
+    height: 1350px;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: ${bgGradient};
+    padding: 44px;
     display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
-  }
-  .card {
-    background: #ffffff;
-    border-radius: 20px;
-    box-shadow: 0 15px 35px rgba(0,0,0,0.2);
-    width: 100%;
-    max-width: 900px;
+    flex-direction: column;
+    justify-content: space-between;
+    color: #ffffff;
+    position: relative;
     overflow: hidden;
-    color: #333;
   }
-  .header { background: #2563eb; color: white; padding: 25px; text-align: center; }
-  .header h1 { margin: 0; font-size: 32px; font-weight: 800; }
-  .content { padding: 30px; }
-  .main-photo { width: 100%; height: 400px; object-fit: cover; border-radius: 15px; margin-bottom: 25px; border: 3px solid #f3f4f6; }
-  .title { font-size: 28px; font-weight: bold; color: #1f2937; margin-bottom: 10px; }
-  .location-link { color: #2563eb; font-size: 18px; margin-bottom: 25px; display: block; text-decoration: none; font-weight: 600; }
-  .location-link:hover { text-decoration: underline; }
-  .price-box { background: #fef3c7; border-left: 6px solid #f59e0b; padding: 20px; border-radius: 10px; margin-bottom: 25px; }
-  .price { font-size: 36px; font-weight: bold; color: #92400e; }
-  .negotiable { color: #059669; font-size: 16px; margin-top: 8px; font-weight: 600; }
-  .specs { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 25px; }
-  .spec-item { background: #f3f4f6; padding: 15px; border-radius: 10px; font-size: 18px; font-weight: 500; }
-  .photos-grid { display: flex; gap: 10px; overflow-x: auto; margin-bottom: 25px; padding-bottom: 10px; }
-  .photo-thumb { width: 100px; height: 100px; object-fit: cover; border-radius: 10px; cursor: pointer; border: 2px solid #e5e7eb; transition: transform 0.2s; }
-  .photo-thumb:hover { transform: scale(1.05); border-color: #2563eb; }
-  .dealer-box { background: #eff6ff; padding: 25px; border-radius: 15px; margin-top: 25px; border: 1px solid #dbeafe; }
-  .dealer-title { font-weight: bold; color: #1e40af; margin-bottom: 15px; font-size: 20px; }
-  .dealer-info { margin-bottom: 10px; font-size: 18px; color: #374151; }
-  .footer { text-align: center; padding: 25px; background: #f9fafb; color: #6b7280; font-size: 16px; border-top: 1px solid #e5e7eb; }
+  .pattern {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,0.12) 2px, transparent 2px);
+    background-size: 36px 36px;
+    pointer-events: none;
+  }
+  /* TOP BRANDING HEADER */
+  .brand-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(12px);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    padding: 20px 32px;
+    border-radius: 24px;
+    z-index: 2;
+  }
+  .logo-wrap { display: flex; align-items: center; gap: 16px; }
+  .logo-icon {
+    width: 64px; height: 64px;
+    background: linear-gradient(135deg, #f97316, #ea580c);
+    border-radius: 18px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px; box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+  }
+  .brand-name { font-size: 38px; font-weight: 900; letter-spacing: -0.5px; color: #ffffff; }
+  .brand-sub { font-size: 18px; color: #fde68a; font-weight: 600; }
+  .website-pill {
+    background: #ffffff;
+    color: #0f172a;
+    padding: 12px 24px;
+    border-radius: 999px;
+    font-size: 24px;
+    font-weight: 800;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+  }
+
+  /* MAIN CARD CONTAINER */
+  .main-card {
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 32px;
+    overflow: hidden;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.38);
+    z-index: 2;
+    flex: 1;
+    margin: 28px 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .photo-box {
+    position: relative;
+    width: 100%;
+    height: 540px;
+    background: #e2e8f0;
+  }
+  .photo-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .purpose-badge {
+    position: absolute;
+    top: 24px;
+    left: 24px;
+    background: ${property.listingPurpose === 'rent' ? '#2563eb' : '#ea580c'};
+    color: #ffffff;
+    padding: 12px 26px;
+    border-radius: 14px;
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+  }
+  .verified-badge {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    background: rgba(15, 23, 42, 0.85);
+    color: #34d399;
+    padding: 12px 22px;
+    border-radius: 14px;
+    font-size: 22px;
+    font-weight: 800;
+  }
+  .price-strip {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(to top, rgba(15,23,42,0.95), rgba(15,23,42,0.5), transparent);
+    padding: 45px 32px 22px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .price-text {
+    font-size: 52px;
+    font-weight: 900;
+    color: #fde047;
+    text-shadow: 0 3px 10px rgba(0,0,0,0.5);
+  }
+  .nego-tag {
+    background: #10b981;
+    color: #ffffff;
+    padding: 8px 18px;
+    border-radius: 10px;
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  /* DETAILS BODY */
+  .details-body {
+    padding: 30px 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex: 1;
+  }
+  .prop-type-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+  .type-pill {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 2px solid #bfdbfe;
+    padding: 8px 20px;
+    border-radius: 12px;
+    font-size: 24px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .prop-title {
+    font-size: 36px;
+    font-weight: 900;
+    color: #0f172a;
+    line-height: 1.25;
+    margin-bottom: 20px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .specs-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-bottom: 22px;
+  }
+  .spec-card {
+    background: #f8fafc;
+    border: 2px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 18px 22px;
+  }
+  .spec-label {
+    font-size: 19px;
+    color: #64748b;
+    font-weight: 700;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .spec-value {
+    font-size: 28px;
+    color: #0f172a;
+    font-weight: 900;
+  }
+
+  /* DEALER / OWNER FOOTER BOX */
+  .dealer-box {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    border-radius: 22px;
+    padding: 22px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .dealer-role {
+    font-size: 18px;
+    color: #fb923c;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 4px;
+  }
+  .dealer-name {
+    font-size: 30px;
+    font-weight: 900;
+    color: #ffffff;
+  }
+  .dealer-phone-box {
+    background: #16a34a;
+    color: #ffffff;
+    padding: 14px 24px;
+    border-radius: 16px;
+    font-size: 28px;
+    font-weight: 900;
+    box-shadow: 0 6px 16px rgba(22,163,74,0.4);
+  }
+
+  /* BOTTOM CTA */
+  .bottom-cta {
+    text-align: center;
+    font-size: 23px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.95);
+    z-index: 2;
+  }
 </style>
 </head>
 <body>
-  <div class="card">
-    <div class="header"><h1>🏠 PropertyTick</h1></div>
-    <div class="content">
-      <img src="${mainPhoto}" class="main-photo" alt="Main Property Photo">
-      <div class="title">${property.title || 'Premium Property Listing'}</div>
-      
-      <a href="${mapsLink}" target="_blank" class="location-link">
-        📍 ${property.location?.landmark ? property.location.landmark + ', ' : ''}
-        ${property.location?.city || ''}${property.location?.district ? ', ' + property.location.district : ''}
-        ${property.location?.state ? ', ' + property.location.state : ''}
-        ${property.location?.pincode ? ' - ' + property.location.pincode : ''}
-        <span style="font-size:14px; color:#6b7280;">(Click to view on Google Maps)</span>
-      </a>
+  <div class="pattern"></div>
 
-      <div class="price-box">
-        <div class="price">💰 ${formatPrice(property.price?.amount || 0)}</div>
-        ${property.price?.isNegotiable ? '<div class="negotiable">✍️ Negotiable</div>' : ''}
+  <!-- TOP HEADER -->
+  <div class="brand-header">
+    <div class="logo-wrap">
+      <div class="logo-icon">🏠</div>
+      <div>
+        <div class="brand-name">PropertyTick</div>
+        <div class="brand-sub">India's Trusted Real Estate Network</div>
       </div>
+    </div>
+    <div class="website-pill">propertytick.com</div>
+  </div>
 
-      <div class="specs">
-        <div class="spec-item">📐 Area: ${property.area?.value || 0} ${property.area?.unit || ''}</div>
-        <div class="spec-item">🏠 Type: ${capitalize(property.propertyType)}</div>
-        <div class="spec-item">✅ Status: ${capitalize(property.status)}</div>
-        <div class="spec-item">🎯 Purpose: ${capitalize(property.listingPurpose)}</div>
+  <!-- MAIN PROPERTY CARD -->
+  <div class="main-card">
+    <div class="photo-box">
+      <img src="${mainPhoto}" alt="Property" />
+      <div class="purpose-badge">${purposeLabel}</div>
+      <div class="verified-badge">✓ Verified Listing</div>
+      <div class="price-strip">
+        <div class="price-text">${formatPrice(property.price?.amount, property.listingPurpose)}</div>
+        ${property.price?.isNegotiable ? '<div class="nego-tag">Negotiable</div>' : ''}
       </div>
+    </div>
 
-      ${otherPhotos.length > 0 ? `
-        <div style="margin-bottom:10px; font-weight:bold; color:#4b5563;">📸 MORE PHOTOS (Click to view):</div>
-        <div class="photos-grid">
-          ${otherPhotos.map(url => `<a href="${url}" target="_blank"><img src="${url}" class="photo-thumb" alt="Photo"></a>`).join('')}
+    <div class="details-body">
+      <div>
+        <div class="prop-type-row">
+          <span class="type-pill">🏷️ ${capitalize(property.propertyType || 'Property')}</span>
+          ${property.location?.landmark ? `<span style="font-size:21px;color:#475569;font-weight:700;">📍 ${property.location.landmark}</span>` : ''}
         </div>
-      ` : ''}
+        <div class="prop-title">${property.title || 'Verified Property Listing'}</div>
+      </div>
+
+      <div class="specs-grid">
+        <div class="spec-card">
+          <div class="spec-label">📐 Property Size</div>
+          <div class="spec-value">${property.area?.value || 0} ${capitalize(property.area?.unit || '')}</div>
+        </div>
+        <div class="spec-card">
+          <div class="spec-label">🏙️ City / Location</div>
+          <div class="spec-value">${cityText}</div>
+        </div>
+      </div>
 
       <div class="dealer-box">
-        <div class="dealer-title">👤 ${property.listingPurpose === 'rent' ? 'RENT DEALER' : 'PROPERTY DEALER'}</div>
-        <div class="dealer-info"><strong>Name:</strong> ${owner?.fullName || 'N/A'}</div>
-        ${owner?.shopName ? `<div class="dealer-info">🏢 ${owner.shopName}</div>` : ''}
-        ${owner?.phone ? `<div class="dealer-info">📞 +91 ${owner.phone}</div>` : ''}
-        ${owner?.whatsapp && owner.whatsapp !== owner.phone ? `<div class="dealer-info">💬 +91 ${owner.whatsapp}</div>` : ''}
-        ${owner?.location?.city ? `<div class="dealer-info">📍 ${owner.location.city}${owner.location.state ? ', ' + owner.location.state : ''}</div>` : ''}
+        <div>
+          <div class="dealer-role">${roleLabel}${dealer?.shopName ? ` • ${dealer.shopName}` : ''}</div>
+          <div class="dealer-name">👤 ${dealer?.fullName || 'Verified Partner'}</div>
+        </div>
+        <div class="dealer-phone-box">📱 +91 ${dealer?.phone || ''}</div>
       </div>
     </div>
-    
-    <div class="footer">
-      🌐 www.propertytick.com | 📧 support@propertytick.com<br>
-      ${referralCode ? `Use referral code: <b>${referralCode}</b> for discounts!` : ''}
-    </div>
+  </div>
+
+  <!-- BOTTOM CTA -->
+  <div class="bottom-cta">
+    👆 Tap the link in message to view all photos & full details on PropertyTick App / Website
   </div>
 </body>
 </html>`;
 };
 
-// ✅ MAIN FUNCTION (Sabse Aakhir Mein)
-const generatePropertyCard = async (property, owner, referralCode = null) => {
+const generatePropertyCard = async (property, owner) => {
   let browser;
   try {
     browser = await puppeteer.launch({
@@ -175,39 +378,31 @@ const generatePropertyCard = async (property, owner, referralCode = null) => {
     });
 
     const page = await browser.newPage();
-    await page.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 2 });
+    await page.setViewport({ width: 1080, height: 1350, deviceScaleFactor: 1.5 });
 
-    const html = buildPropertyCardHtml(property, owner, referralCode);
-    await page.setContent(html, { timeout: 60000 });
+    const html = buildPropertyCardHtml(property, owner);
+    await page.setContent(html, { waitUntil: 'networkidle0', timeout: 45000 });
 
-    await page.evaluate(async () => {
-      const images = Array.from(document.images);
-      await Promise.all(images.map(img => {
-        if (img.complete) return;
-        return new Promise((resolve) => {
-          img.onload = resolve;
-          img.onerror = resolve;
-        });
-      }));
-    });
-
-    const dir = path.join(__dirname, '..', 'uploads', 'property-cards');
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-
-    const fileName = `property-${property._id}-${Date.now()}.jpg`;
-    const outputPath = path.join(dir, fileName);
-
-    await page.screenshot({
-      path: outputPath,
+    const buffer = await page.screenshot({
       type: 'jpeg',
-      quality: 90,
-      fullPage: true,
+      quality: 88,
     });
 
     await browser.close();
-    return `/uploads/property-cards/${fileName}`;
+
+    // ✅ Cloudinary par upload karein taaki permanent public HTTPS link mile (Render par delete na ho)
+    if (process.env.CLOUDINARY_CLOUD_NAME) {
+      const uploadResult = await new Promise((resolve, reject) => {
+        cloudinary.uploader.upload_stream(
+          { folder: 'property-cards', public_id: `card-${property._id}-${Date.now()}` },
+          (err, res) => (err ? reject(err) : resolve(res))
+        ).end(buffer);
+      });
+      return uploadResult.secure_url;
+    }
+
+    // Fallback: Base64 data URL (hamesha kaam karega bina disk dependency ke)
+    return `data:image/jpeg;base64,${buffer.toString('base64')}`;
   } catch (err) {
     if (browser) await browser.close();
     logger.error('Property card generation failed:', err.message);

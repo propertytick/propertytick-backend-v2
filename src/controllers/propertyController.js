@@ -13,23 +13,20 @@ const { PROPERTY_STATUS, HTTP_STATUS } = require('../config/constants');
 const generatePropertyCardImage = async (req, res, next) => {
   try {
     const property = await Property.findById(req.params.id)
-  .populate('owner', 'fullName phone whatsapp referralCode fatherName permanentAddress location shopName shopAddress shopLandmark shopPincode businessHours')
-  .populate('listedBy', 'fullName phone whatsapp referralCode fatherName permanentAddress location shopName shopAddress shopLandmark shopPincode businessHours');
+      .populate('owner', 'fullName phone whatsapp role shopName location')
+      .populate('listedBy', 'fullName phone whatsapp role shopName location');
 
     if (!property) {
       return ApiResponse.error(res, 'Property not found', HTTP_STATUS.NOT_FOUND);
     }
 
+    const dealer = property.listedBy || property.owner;
     const { generatePropertyCard } = require('../services/propertyCardService');
-    const cardUrl = await generatePropertyCard(
-      property,
-      property.owner,
-      property.owner?.referralCode
-    );
+    const cardUrl = await generatePropertyCard(property, dealer);
 
     return ApiResponse.success(res, {
       cardUrl,
-      fullUrl: `${req.protocol}://${req.get('host')}${cardUrl}`,
+      fullUrl: cardUrl,
     }, 'Property card generated');
   } catch (err) {
     next(err);
