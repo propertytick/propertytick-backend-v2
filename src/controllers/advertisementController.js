@@ -146,10 +146,11 @@ exports.createUpcomingProjectAd = async (req, res) => {
       adType: 'upcoming_project',
       colonizer: req.user._id,
       project: projectId,
-      location: location,
+      location: location || project.location || {},
       pinCodes: pincodes,
-      image: project.photos?.[0] || '',
-      status: 'pending', 
+      image: project.photos?.[0] || 'https://via.placeholder.com/400',
+      link: `/project/${projectId}`,
+      status: 'pending',
       isActive: false,
     });
 
