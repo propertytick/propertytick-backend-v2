@@ -143,6 +143,9 @@ const userSchema = new mongoose.Schema(
     // ---- Status ----
     isActive: { type: Boolean, default: true },
     isBlocked: { type: Boolean, default: false },
+    failedLoginAttempts: { type: Number, default: 0 },
+    passwordLockedUntil: { type: Date, default: null },
+    lastLoginAt: { type: Date },
     lastLoginAt: { type: Date },
     deletedAt: { type: Date, default: null },
   },

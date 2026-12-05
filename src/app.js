@@ -12,7 +12,7 @@ const projectRoutes = require('./routes/project.routes');
 // Routes Imports
 const routes = require('./routes');
 const adminRoutes = require('./routes/admin.routes');
-const superviserRoutes = require('./routes/superviserRoutes'); // ✅ Sirf import, app.use nahi
+const superviserRoutes = require('./routes/superviserRoutes'); 
 const rentDealRoutes = require('./routes/rentDeal.routes');
 const interestRoutes = require('./routes/interest.routes');
 
@@ -41,8 +41,21 @@ const allowedOrigins = [
 ].filter(Boolean);
 
 // 2. CORS Setup
+const allowedOrigins = [
+  process.env.CLIENT_URL,
+  'https://www.propertytick.com',
+  'https://propertytick.com',
+  'http://localhost:3000',
+  'http://localhost:5173',
+].filter(Boolean);
+
 app.use(cors({
-  origin: true, 
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Not allowed by CORS'));
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
@@ -53,7 +66,24 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 app.use(mongoSanitize());
+app.use(hpp());
 app.use(compression());
+
+
+const rateLimit = require('express-rate-limit');
+const authStrictLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many login or OTP attempts from this IP. Please try again after 15 minutes.',
+  },
+});
+app.use(`/api/${process.env.API_VERSION || 'v1'}/auth/login`, authStrictLimiter);
+app.use(`/api/${process.env.API_VERSION || 'v1'}/auth/send-otp`, authStrictLimiter);
+app.use(`/api/${process.env.API_VERSION || 'v1'}/auth/login-email-otp`, authStrictLimiter);
 
 // 4. Logging
 if (process.env.NODE_ENV === 'development') {

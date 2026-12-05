@@ -68,6 +68,8 @@ const verifyLoginOtp = async (req, res, next) => {
     }
 
     user.isPhoneVerified = true;
+	user.failedLoginAttempts = 0;
+user.passwordLockedUntil = null;
     user.lastLoginAt = new Date();
     await user.save();
 
@@ -655,7 +657,6 @@ const getProfileBySlug = async (req, res, next) => {
 const login = async (req, res, next) => {
   try {
     const { identifier, email, userId, login: loginKey, password } = req.body;
-
     const input = (identifier || email || userId || loginKey || '').trim();
 
     if (!input || !password) {
@@ -663,20 +664,18 @@ const login = async (req, res, next) => {
     }
 
     const isEmail = input.includes('@');
-    const isMobile = /^\d{10}$/.test(input); 
+    const isMobile = /^\d{10}$/.test(input);
     const cleanInput = input.toLowerCase();
 
     let user = null;
-
     if (isEmail) {
       user = await User.findOne({ email: cleanInput, deletedAt: null }).select('+password');
-    } 
-    else if (isMobile) {
+    } else if (isMobile) {
       user = await User.findOne({ phone: input, deletedAt: null }).select('+password');
-    } 
-    else {
+    } else {
+      const escaped = cleanInput.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       user = await User.findOne({
-        userId: { $regex: new RegExp(`^${cleanInput}$`, 'i') },
+        userId: { $regex: new RegExp(`^${escaped}$`, 'i') },
         deletedAt: null,
       }).select('+password');
     }
@@ -689,21 +688,56 @@ const login = async (req, res, next) => {
       return ApiResponse.error(res, 'Account blocked. Contact support.', HTTP_STATUS.FORBIDDEN);
     }
 
+    // Check 24-Hour Password Lock
+    if (user.passwordLockedUntil && new Date(user.passwordLockedUntil) > new Date()) {
+      const hoursLeft = Math.ceil((new Date(user.passwordLockedUntil) - new Date()) / (1000 * 60 * 60));
+      return res.status(423).json({
+        success: false,
+        code: 'PASSWORD_LOCKED',
+        message: `Password login is blocked for ${hoursLeft} hour(s) due to 3 wrong attempts. Please login using Mobile OTP.`,
+      });
+    }
+
+    
+    if (user.passwordLockedUntil && new Date(user.passwordLockedUntil) <= new Date()) {
+      user.failedLoginAttempts = 0;
+      user.passwordLockedUntil = null;
+    }
+
     const bcrypt = require('bcryptjs');
     let isMatch = false;
-
     if (user.password) {
-      if (typeof user.comparePassword === 'function') {
-        isMatch = await user.comparePassword(password);
-      } else {
-        isMatch = await bcrypt.compare(password, user.password);
-      }
+      isMatch = typeof user.comparePassword === 'function'
+        ? await user.comparePassword(password)
+        : await bcrypt.compare(password, user.password);
     }
 
     if (!isMatch) {
-      return ApiResponse.error(res, 'Invalid credentials', HTTP_STATUS.UNAUTHORIZED);
+      user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+      const maxAttempts = 3;
+      const attemptsLeft = maxAttempts - user.failedLoginAttempts;
+
+      if (attemptsLeft <= 0) {
+        user.passwordLockedUntil = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 Hours Lock
+        await user.save({ validateBeforeSave: false });
+        return res.status(423).json({
+          success: false,
+          code: 'PASSWORD_LOCKED',
+          message: '3 wrong password attempts! Password login is blocked for 24 hours. Please login using Mobile OTP.',
+        });
+      }
+
+      await user.save({ validateBeforeSave: false });
+      return ApiResponse.error(
+        res,
+        `Wrong password (Attempt ${user.failedLoginAttempts}/3). ${attemptsLeft} attempt${attemptsLeft > 1 ? 's' : ''} remaining before 24-hour password lock.`,
+        HTTP_STATUS.UNAUTHORIZED
+      );
     }
 
+    
+    user.failedLoginAttempts = 0;
+    user.passwordLockedUntil = null;
     user.lastLoginAt = new Date();
     await user.save({ validateBeforeSave: false });
 
@@ -811,6 +845,8 @@ const resetPassword = async (req, res, next) => {
 
     // Password set karo
     user.password = password;
+	user.failedLoginAttempts = 0;
+user.passwordLockedUntil = null;
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
     await user.save();
@@ -961,6 +997,10 @@ const completeRegistration = async (req, res, next, isDirectRegistration = false
     if (!otp || !role) {
       return ApiResponse.error(res, 'OTP and role are required', HTTP_STATUS.BAD_REQUEST);
     }
+	const allowedPublicRoles = ['buyer', 'broker', 'advocate', 'colonizer', 'typist', 'stamp_vendor', 'rent'];
+ if (!allowedPublicRoles.includes(role)) {
+   return ApiResponse.error(res, 'Invalid role selected', HTTP_STATUS.FORBIDDEN);
+ }
 
     // ✅ Sirf ek baar OTP dhoondho
     const Otp = require('../models/Otp');
