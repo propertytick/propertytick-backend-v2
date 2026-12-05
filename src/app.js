@@ -31,16 +31,7 @@ app.use(helmet({
 }));
 
 // 2. CORS Setup
-// 2. CORS Setup
-const allowedOrigins = [
-  process.env.CLIENT_URL, 
-  'https://www.propertytick.com',
-  'https://propertytick.com',
-  'http://localhost:3000', 
-  'http://localhost:5173'
-].filter(Boolean);
 
-// 2. CORS Setup
 const allowedOrigins = [
   process.env.CLIENT_URL,
   'https://www.propertytick.com',
