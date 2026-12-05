@@ -9,7 +9,7 @@ const {
   deleteProperty,
   getMyProperties,
   lockPropertyShield,
-  generatePropertyCardImage,      // 👈 YEH ADD KARO (ek hi import mein)
+  generatePropertyCardImage,      
 } = require('../controllers/propertyController');
 
 const validate = require('../middlewares/validate');
@@ -18,6 +18,8 @@ const audit = require('../middlewares/auditLogger');
 const { createPropertySchema, listPropertyQuerySchema } = require('../validators/propertyValidator');
 
 // Public
+const { generatePropertyOgCard } = require('../controllers/ogCardController');
+router.get('/:id/og-card.png', generatePropertyOgCard);
 router.get('/', optionalAuth, validate(listPropertyQuerySchema, 'query'), listProperties);
 router.get('/my', protect, getMyProperties);
 router.get('/:id/card', optionalAuth, generatePropertyCardImage);   // 👈 YEH UPAR RAKHO
