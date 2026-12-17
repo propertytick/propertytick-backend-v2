@@ -164,3 +164,37 @@ exports.createUpcomingProjectAd = async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 };
+
+// Ad Edit karne ke liye (Owner apne Ad ke pinCodes aur image update kar sake)
+exports.updateAd = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { pinCodes, image } = req.body;
+
+    const ad = await Advertisement.findById(id);
+    if (!ad) {
+      return res.status(404).json({ success: false, message: 'Advertisement not found' });
+    }
+
+    // Check karein ki Ad isi user ka hai
+    if (ad.colonizer.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'You are not allowed to edit this ad' });
+    }
+
+    if (Array.isArray(pinCodes)) {
+      if (pinCodes.length > 11) {
+        return res.status(400).json({ success: false, message: 'Maximum 11 pincodes allowed (1 registered + 10 extra)' });
+      }
+      ad.pinCodes = pinCodes.map((p) => String(p).trim()).filter(Boolean);
+    }
+
+    if (image && typeof image === 'string' && image.trim()) {
+      ad.image = image.trim();
+    }
+
+    await ad.save();
+    res.status(200).json({ success: true, message: 'Advertisement updated successfully', data: ad });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
