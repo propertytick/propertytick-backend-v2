@@ -1,12 +1,12 @@
 const crypto = require('crypto');
-const axios = require('axios');
 const Otp = require('../models/Otp');
 const logger = require('../utils/logger');
 const { HTTP_STATUS } = require('../config/constants');
+const { sendOtpSms: sendWebTechOtpSms } = require('../utils/smsService');
 
-const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const OTP_TTL_MINUTES = Number(process.env.OTP_TTL_MINUTES) || 10;
+const OTP_TTL_MS = OTP_TTL_MINUTES * 60 * 1000; // 10 minutes
 const OTP_LENGTH = 6;
-
 
 const IS_DEMO_MODE = process.env.DEMO_MODE === 'true';
 
@@ -14,8 +14,7 @@ const IS_DEMO_MODE = process.env.DEMO_MODE === 'true';
  * Generate cryptographically secure OTP
  */
 const generateOtp = () => {
-  // 👇 YEH NAYI LINE ADD KAREIN
-  if (IS_DEMO_MODE) return '123456'; 
+  if (IS_DEMO_MODE) return '123456';
 
   const digits = '0123456789';
   let otp = '';
@@ -29,16 +28,9 @@ const generateOtp = () => {
 const hashOtp = (otp) => crypto.createHash('sha256').update(otp).digest('hex');
 
 /**
- * Send OTP via MSG91 (India)
- */
-/**
- * Send OTP via APITxT
- */
-/**
- * Send OTP via APITxT
+ * Send OTP via WebTechSolution SMPP API (PRTICK)
  */
 const sendOtpSms = async (phone, otp) => {
-  // 👇 DEMO MODE (Same as before)
   if (IS_DEMO_MODE) {
     logger.info(`🧪 [DEMO MODE] OTP for ${phone}: ${otp}`);
     return { success: true, dev: true };
@@ -50,23 +42,11 @@ const sendOtpSms = async (phone, otp) => {
   }
 
   try {
-    const response = await axios.post(
-      'https://apitxt.com/api/sendOTP', 
-      new URLSearchParams({
-        authkey: process.env.APITXT_KEY, 
-        mobile: `91${phone}`,                    
-        otp: otp,
-      }),
-      {
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        timeout: 8000,
-      }
-    );
-
-    if (response.data?.status === 'success') {
-      return { success: true, requestId: response.data.data?.request_id };
+    const sent = await sendWebTechOtpSms(phone, otp);
+    if (!sent) {
+      throw new Error('WebTechSolution SMS API returned false');
     }
-    throw new Error(response.data?.message || 'APITxT send failed');
+    return { success: true };
   } catch (err) {
     logger.error(`OTP SMS failed for ${phone}: ${err.message}`);
     throw new Error('OTP send failed. Please try again.');
