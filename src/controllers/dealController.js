@@ -172,11 +172,15 @@ const uploadDealDocuments = async (req, res, next) => {
     if (type === 'agreement') {
       deal.agreementFiles = fileUrls;
       if (deal.status === 'draft') deal.status = 'agreement_uploaded';
-    } else if (type === 'registry') {
-      deal.registryFiles = fileUrls;
-      deal.finalRegistryDate = new Date();
-      deal.status = 'registry_completed';
-    }
+
+	// uploadDealDocuments ke andar (type === 'registry' wale block mein):
+} else if (type === 'registry') {
+  deal.registryFiles = fileUrls;
+  deal.finalRegistryDate = new Date();
+  deal.status = 'registry_completed';
+  // Property ko active list se hatane ke liye status 'sold' karein
+  await Property.updateOne({ _id: deal.property }, { status: 'sold', soldAt: new Date() });
+}
 
     deal.lastEditedBy = req.user._id;
     deal.lastEditedAt = new Date();
@@ -278,6 +282,29 @@ const getDealById = async (req, res, next) => {
     next(err);
   }
 };
+const getAllDeals = async (req, res, next) => {
+  try {
+    const { page = 1, limit = 50, status } = req.query;
+    const skip = (page - 1) * limit;
+    const filter = {};
+    if (status) filter.status = status;
+
+    const [deals, total] = await Promise.all([
+      Deal.find(filter)
+        .populate('property', 'title location photos price status')
+        .populate('broker', 'fullName phone profileSlug role')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(Number(limit))
+        .lean(),
+      Deal.countDocuments(filter),
+    ]);
+
+    return ApiResponse.paginated(res, deals, page, limit, total, 'All deals fetched');
+  } catch (err) {
+    next(err);
+  }
+};
 
 module.exports = {
   initiateDeal,
@@ -287,4 +314,5 @@ module.exports = {
   updateDealRegistry,
   getMyDeals,
   getDealById,
+  getAllDeals
 };

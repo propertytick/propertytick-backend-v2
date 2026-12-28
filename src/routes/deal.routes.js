@@ -8,6 +8,7 @@ const {
   updateDealRegistry,
   getMyDeals,
   getDealById,
+  getAllDeals,
 } = require('../controllers/dealController');
 const { protect } = require('../middlewares/auth');
 const { authorize } = require('../middlewares/roleCheck');
@@ -21,6 +22,7 @@ router.use(protect);
 
 // GET Routes
 router.get('/my', getMyDeals);
+router.get('/admin/all', authorize(USER_ROLES.ADMIN), getAllDeals);
 router.get('/:id', getDealById);
 
 // POST Routes
