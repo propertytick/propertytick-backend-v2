@@ -8,13 +8,18 @@ const upload = require('../middlewares/upload');
 const cloudinary = require('cloudinary').v2;
 const Colonizer = require('../models/Colonizer'); 
 
+const { updateAd } = require('../controllers/advertisementController');
+
+
+router.put('/:id', protect, updateAd);
+
 
 const { getHomeAds, createUpcomingProjectAd, markProjectAsPending } = require('../controllers/advertisementController');
 
 
 router.post('/submit', upload.single('image'), async (req, res) => {
   try {
-    // Frontend se data receive karo
+    
     const { project, property, colonizer, pinCodes, adType, link } = req.body;
 
     if (!req.file) {

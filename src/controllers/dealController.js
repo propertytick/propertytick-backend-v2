@@ -138,17 +138,36 @@ const verifyAadhaar = async (req, res, next) => {
 
 const uploadDealDocuments = async (req, res, next) => {
   try {
-    const { type } = req.body; 
+    const { type, files } = req.body;
     const deal = await Deal.findById(req.params.id);
 
     if (!deal) return ApiResponse.error(res, 'Deal not found', HTTP_STATUS.NOT_FOUND);
-    if (String(req.user._id) !== String(deal.broker)) return ApiResponse.error(res, 'Only broker can upload documents', HTTP_STATUS.FORBIDDEN);
-    if (!['agreement', 'registry'].includes(type)) return ApiResponse.error(res, 'Invalid document type', HTTP_STATUS.BAD_REQUEST);
-    if (!req.files || req.files.length === 0) return ApiResponse.error(res, 'Please provide at least one file', HTTP_STATUS.BAD_REQUEST);
-    if (req.files.length > 20) return ApiResponse.error(res, 'Maximum 20 files allowed', HTTP_STATUS.BAD_REQUEST);
+    if (String(req.user._id) !== String(deal.broker)) {
+      return ApiResponse.error(res, 'Only broker can upload documents', HTTP_STATUS.FORBIDDEN);
+    }
+    if (!['agreement', 'registry'].includes(type)) {
+      return ApiResponse.error(res, 'Invalid document type', HTTP_STATUS.BAD_REQUEST);
+    }
 
-    const folder = `deals/${deal._id}/${type}`;
-    const fileUrls = await uploadMultipleFiles(req.files, folder);
+    let fileUrls = [];
+
+    // Case 1: Agar frontend FormData (multer) se actual files bheje
+    if (req.files && req.files.length > 0) {
+      if (req.files.length > 20) {
+        return ApiResponse.error(res, 'Maximum 20 files allowed', HTTP_STATUS.BAD_REQUEST);
+      }
+      const folder = `deals/${deal._id}/${type}`;
+      fileUrls = await uploadMultipleFiles(req.files, folder);
+    }
+    // Case 2: Agar frontend JSON (base64 data URI / URLs) bheje
+    else if (files && Array.isArray(files) && files.length > 0) {
+      if (files.length > 20) {
+        return ApiResponse.error(res, 'Maximum 20 files allowed', HTTP_STATUS.BAD_REQUEST);
+      }
+      fileUrls = files.filter(Boolean);
+    } else {
+      return ApiResponse.error(res, 'Please provide at least one file', HTTP_STATUS.BAD_REQUEST);
+    }
 
     if (type === 'agreement') {
       deal.agreementFiles = fileUrls;
